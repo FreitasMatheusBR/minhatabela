@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planilha de Finanças Personalizada</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Fredoka para toques amigáveis -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js para efeitos sonoros fofinhos -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDF8F5; /* Fundo creme suave estilo Notion/Mochi */
+            color: #1F2937;
+        }
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .card-shadow {
+            box-shadow: 0 4px 0px #1F2937;
+            border: 2px solid #1F2937;
+        }
+        .card-shadow-sm {
+            box-shadow: 0 3px 0px #1F2937;
+            border: 2px solid #1F2937;
+        }
+        .btn-brutal {
+            box-shadow: 0 3px 0px #1F2937;
+            border: 2px solid #1F2937;
+            transition: all 0.1s ease;
+        }
+        .btn-brutal:active {
+            transform: translateY(3px);
+            box-shadow: 0 0px 0px #1F2937;
+        }
+        /* Animação sutil de flutuação para o personagem */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .mascot-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FDF8F5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- Notificação Toast Customizada -->
+    <div id="toast" class="fixed top-4 right-4 z-50 transform transition-all duration-300 translate-x-full opacity-0">
+        <div class="bg-white card-shadow-sm rounded-2xl px-4 py-3 flex items-center gap-3">
+            <span id="toast-icon" class="text-emerald-500"></span>
+            <p id="toast-message" class="text-sm font-semibold text-gray-800"></p>
+        </div>
+    </div>
+
+    <!-- Cabeçalho Principal -->
+    <header class="max-w-6xl mx-auto pt-6 px-4 sm:px-6">
+        <div class="bg-white card-shadow rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+            
+            <!-- Lado Esquerdo: Mascote Reativo e Título -->
+            <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+                <!-- Container do SVG do Personagem (Muda de expressão conforme o saldo!) -->
+                <div id="mascot-container" class="w-28 h-28 sm:w-32 sm:h-32 flex-shrink-0 mascot-float cursor-pointer" title="Clique para alternar expressão de teste" onclick="cycleMoodPreview()">
+                    <!-- O SVG será injetado via JS -->
+                </div>
+
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF3300]/10 text-[#FF3300] text-xs font-bold uppercase tracking-wider mb-2 border border-[#FF3300]/30">
+                        <span class="w-2 h-2 rounded-full bg-[#FF3300] animate-pulse"></span>
+                        Controle Financeiro
+                    </div>
+                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-gray-900">Minhas Finanças</h1>
+                    <p id="mascot-speech" class="text-sm sm:text-base text-gray-600 mt-1 font-medium bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 inline-block">
+                        "Uau! Olha só esse saldo positivo!"
+                    </p>
+                </div>
+            </div>
+
+            <!-- Lado Direito: Seletor de Mês e Ações Rápidas -->
+            <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                <!-- Botões de Utilitários (Som e Backup) -->
+                <div class="flex items-center gap-2">
+                    <button id="sound-toggle-btn" onclick="toggleSound()" class="btn-brutal bg-amber-100 hover:bg-amber-200 text-gray-900 p-3 rounded-2xl flex items-center justify-center" title="Ativar/Desativar sons fofos">
+                        <i id="sound-icon" data-lucide="volume-2" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="exportBackup()" class="btn-brutal bg-emerald-100 hover:bg-emerald-200 text-gray-900 p-3 rounded-2xl flex items-center justify-center" title="Exportar Backup (.json)">
+                        <i data-lucide="download" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="document.getElementById('import-backup-input').click()" class="btn-brutal bg-purple-100 hover:bg-purple-200 text-gray-900 p-3 rounded-2xl flex items-center justify-center" title="Importar Backup (.json)">
+                        <i data-lucide="upload" class="w-5 h-5"></i>
+                    </button>
+                    <input type="file" id="import-backup-input" accept=".json" class="hidden" onchange="importBackup(event)">
+                </div>
+
+                <div class="flex items-center bg-gray-100 rounded-2xl p-1.5 border-2 border-gray-900 w-full sm:w-auto justify-between">
+                    <button onclick="playCuteSound('click'); changeMonth(-1)" class="p-2 hover:bg-white rounded-xl transition-colors" title="Mês Anterior">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <span id="current-month-display" class="font-display font-bold text-base px-4 text-gray-800 capitalize">
+                        Dezembro 2026
+                    </span>
+                    <button onclick="playCuteSound('click'); changeMonth(1)" class="p-2 hover:bg-white rounded-xl transition-colors" title="Próximo Mês">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <button onclick="playCuteSound('pop'); openModal()" class="btn-brutal bg-[#FF3300] hover:bg-[#e62e00] text-white font-bold px-5 py-3 rounded-2xl flex items-center justify-center gap-2 w-full sm:w-auto">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    <span>Novo Lançamento</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+
+        <!-- Cards de Resumo (KPIs) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Saldo Atual -->
+            <div class="bg-white card-shadow rounded-3xl p-5 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Saldo do Mês</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-100 border-2 border-gray-900 flex items-center justify-center text-amber-700">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-balance" class="font-display text-2xl sm:text-3xl font-bold text-gray-900">R$ 0,00</p>
+                <p id="kpi-balance-sub" class="text-xs font-medium text-emerald-600 mt-1">Tudo sob controle</p>
+            </div>
+
+            <!-- Receitas (Entradas) -->
+            <div class="bg-emerald-50 card-shadow rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Entradas</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-400 border-2 border-gray-900 flex items-center justify-center text-gray-900">
+                        <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-income" class="font-display text-2xl sm:text-3xl font-bold text-emerald-950">R$ 0,00</p>
+                <p class="text-xs font-medium text-emerald-700 mt-1">Salário, freelas e extras</p>
+            </div>
+
+            <!-- Despesas (Saídas) -->
+            <div class="bg-rose-50 card-shadow rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-rose-800">Saídas</span>
+                    <div class="w-9 h-9 rounded-xl bg-rose-400 border-2 border-gray-900 flex items-center justify-center text-gray-900">
+                        <i data-lucide="arrow-down-right" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-expense" class="font-display text-2xl sm:text-3xl font-bold text-rose-950">R$ 0,00</p>
+                <p id="kpi-expense-percent" class="text-xs font-medium text-rose-700 mt-1">0% da renda comprometida</p>
+            </div>
+
+            <!-- Meta / Investimentos -->
+            <div class="bg-purple-50 card-shadow rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-800">Guardado / Metas</span>
+                    <div class="w-9 h-9 rounded-xl bg-purple-400 border-2 border-gray-900 flex items-center justify-center text-gray-900">
+                        <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <p id="kpi-savings" class="font-display text-2xl sm:text-3xl font-bold text-purple-950">R$ 0,00</p>
+                <div class="w-full bg-purple-200 h-2 rounded-full mt-2 border border-gray-900 overflow-hidden">
+                    <div id="savings-bar" class="bg-purple-500 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Área Principal: Tabela Estilo Planilha + Resumo por Categorias -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Coluna da Esquerda (2/3): Planilha de Lançamentos -->
+            <div class="lg:col-span-2 bg-white card-shadow rounded-3xl p-5 sm:p-6 flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="font-display text-xl font-bold text-gray-900 flex items-center gap-2">
+                            <i data-lucide="table" class="w-5 h-5 text-[#FF3300]"></i>
+                            Planilha de Lançamentos
+                        </h2>
+                        <p class="text-xs text-gray-500">Clique no status para marcar como pago ou pendente</p>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="flex items-center gap-2">
+                        <select id="filter-type" onchange="playCuteSound('click'); renderApp()" class="bg-gray-50 border-2 border-gray-900 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-800 focus:outline-none">
+                            <option value="all">Todos os Tipos</option>
+                            <option value="income">Entradas (+)</option>
+                            <option value="expense">Saídas (-)</option>
+                            <option value="savings">Guardado (★)</option>
+                        </select>
+                        <select id="filter-category" onchange="playCuteSound('click'); renderApp()" class="bg-gray-50 border-2 border-gray-900 rounded-xl px-3 py-1.5 text-xs font-bold text-gray-800 focus:outline-none">
+                            <option value="all">Todas Categorias</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Tabela Responsiva -->
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b-2 border-gray-900 text-xs font-bold uppercase text-gray-500">
+                                <th class="py-3 px-2">Data</th>
+                                <th class="py-3 px-2">Descrição</th>
+                                <th class="py-3 px-2">Categoria</th>
+                                <th class="py-3 px-2 text-center">Status</th>
+                                <th class="py-3 px-2 text-right">Valor</th>
+                                <th class="py-3 px-2 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-tbody" class="divide-y divide-gray-200 text-sm">
+                            <!-- Linhas geradas via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Estado Vazio -->
+                <div id="empty-state" class="hidden py-12 text-center">
+                    <p class="text-gray-500 font-medium">Nenhum lançamento encontrado para este filtro.</p>
+                    <button onclick="playCuteSound('pop'); openModal()" class="mt-3 text-sm font-bold text-[#FF3300] underline">
+                        + Adicionar primeiro registro
+                    </button>
+                </div>
+
+                <!-- Espaço: Anotações & Checklist para o Próximo Mês -->
+                <div class="mt-8 pt-6 border-t-2 border-dashed border-gray-300">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <!-- Checklist de Compras Próximo Mês -->
+                        <div class="bg-amber-50/70 border-2 border-gray-900 rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="font-display text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <i data-lucide="check-square" class="w-4 h-4 text-[#FF3300]"></i>
+                                    Wishlist / Próximo Mês
+                                </h3>
+                                <span id="wishlist-total" class="text-xs font-bold bg-white px-2.5 py-1 rounded-full border border-gray-900 text-gray-800">
+                                    Est: R$ 0,00
+                                </span>
+                            </div>
+
+                            <!-- Adicionar item ao checklist -->
+                            <form onsubmit="addWishlistItem(event)" class="flex gap-2 mb-3">
+                                <input type="text" id="wish-text" placeholder="Ex: Tênis novo, fone..." required class="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-gray-900 bg-white text-xs font-medium focus:outline-none">
+                                <input type="number" id="wish-price" step="0.01" min="0" placeholder="R$ Est." class="w-20 px-2.5 py-1.5 rounded-xl border-2 border-gray-900 bg-white text-xs font-bold focus:outline-none">
+                                <button type="submit" class="btn-brutal bg-emerald-400 hover:bg-emerald-500 text-gray-900 px-3 py-1.5 rounded-xl font-bold text-xs" title="Adicionar">
+                                    +
+                                </button>
+                            </form>
+
+                            <ul id="wishlist-container" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+                                <!-- Itens do checklist gerados via JS -->
+                            </ul>
+                        </div>
+
+                        <!-- Bloco de Anotações Livres -->
+                        <div class="bg-purple-50/70 border-2 border-gray-900 rounded-2xl p-4 flex flex-col">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="font-display text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <i data-lucide="sticky-note" class="w-4 h-4 text-purple-600"></i>
+                                    Anotações & Lembretes
+                                </h3>
+                                <span id="notes-saved-badge" class="text-[11px] font-bold text-purple-700 opacity-0 transition-opacity">
+                                    Salvo!
+                                </span>
+                            </div>
+                            <textarea id="finance-notes" oninput="handleNotesInput()" placeholder="Anote ideias de economia, parcelas que vão acabar no próximo mês, metas..." class="w-full flex-1 min-h-[120px] p-3 rounded-xl border-2 border-gray-900 bg-white text-xs font-medium text-gray-800 resize-none focus:outline-none focus:ring-2 focus:ring-purple-400"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Espaço Exclusivo: Controle de Parcelamentos nos Próximos Meses -->
+                    <div class="mt-5 bg-indigo-50/70 border-2 border-gray-900 rounded-2xl p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="font-display text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <i data-lucide="layers" class="w-4 h-4 text-indigo-600"></i>
+                                    Controle de Parcelamentos
+                                </h3>
+                                <p class="text-[11px] text-gray-600">Cadastre compras parceladas e marque automaticamente nos próximos meses</p>
+                            </div>
+                            <span id="installments-monthly-total" class="text-xs font-bold bg-white px-3 py-1 rounded-full border border-gray-900 text-indigo-900 self-start sm:self-auto">
+                                Parcelas este mês: R$ 0,00
+                            </span>
+                        </div>
+
+                        <!-- Formulário Rápido de Parcelamento -->
+                        <form onsubmit="addInstallmentPlan(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-4">
+                            <input type="text" id="inst-desc" placeholder="Ex: Celular, Curso, Geladeira..." required class="sm:col-span-4 px-3 py-2 rounded-xl border-2 border-gray-900 bg-white text-xs font-medium focus:outline-none">
+                            <input type="number" id="inst-amount" step="0.01" min="0.01" placeholder="Valor parcela (R$)" required class="sm:col-span-3 px-3 py-2 rounded-xl border-2 border-gray-900 bg-white text-xs font-bold focus:outline-none">
+                            <div class="sm:col-span-2 flex items-center bg-white border-2 border-gray-900 rounded-xl px-2">
+                                <input type="number" id="inst-total" min="2" max="48" placeholder="Qtd (ex: 6)" required class="w-full py-1.5 text-xs font-bold focus:outline-none text-center">
+                                <span class="text-[11px] font-bold text-gray-500">x</span>
+                            </div>
+                            <input type="month" id="inst-start-month" required class="sm:col-span-2 px-2 py-2 rounded-xl border-2 border-gray-900 bg-white text-xs font-medium focus:outline-none" title="Mês da 1ª parcela">
+                            <button type="submit" class="sm:col-span-1 btn-brutal bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center" title="Criar parcelamento nos meses">
+                                +
+                            </button>
+                        </form>
+
+                        <!-- Lista de Parcelamentos Ativos -->
+                        <div id="installments-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <!-- Cards de parcelamento gerados via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna da Direita (1/3): Termômetro de Gastos, Categorias & Calendário Diário -->
+            <div class="space-y-6">
+                
+                <!-- Card: Limite Mensal (Termômetro do Mascote) -->
+                <div class="bg-white card-shadow rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-display text-lg font-bold text-gray-900">Termômetro de Gastos</h3>
+                        <button onclick="playCuteSound('click'); editBudgetLimit()" class="text-xs font-bold text-[#FF3300] hover:underline flex items-center gap-1">
+                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                            Ajustar Teto
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-3">Teto mensal definido: <strong id="budget-limit-text" class="text-gray-800">R$ 3.000,00</strong></p>
+                    
+                    <div class="w-full h-5 bg-gray-100 rounded-full border-2 border-gray-900 overflow-hidden p-0.5">
+                        <div id="budget-progress" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-xs font-bold mt-2">
+                        <span id="budget-used-label" class="text-gray-700">0% usado</span>
+                        <span id="budget-remaining-label" class="text-emerald-600">Restam R$ 3.000,00</span>
+                    </div>
+                </div>
+
+                <!-- Card: Gastos por Categoria (Expansível) -->
+                <div class="bg-white card-shadow rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-display text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <i data-lucide="pie-chart" class="w-5 h-5 text-purple-600"></i>
+                            Gastos por Categoria
+                        </h3>
+                        <button onclick="toggleExpandAllCategories()" id="expand-all-btn" class="text-xs font-bold text-purple-700 bg-purple-100 hover:bg-purple-200 px-2.5 py-1 rounded-xl border border-gray-900 transition-colors">
+                            Expandir tudo
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-gray-500 -mt-2 mb-3">Clique em uma categoria para expandir e ver os itens</p>
+                    <div id="category-breakdown" class="space-y-3">
+                        <!-- Barras de categoria geradas via JS -->
+                    </div>
+                </div>
+
+                <!-- Espaço Exclusivo: Calendário Diário de Gastos -->
+                <div class="bg-white card-shadow rounded-3xl p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="font-display text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <i data-lucide="calendar-days" class="w-5 h-5 text-[#FF3300]"></i>
+                            Gastos por Dia
+                        </h3>
+                        <div class="flex items-center gap-1 bg-gray-100 border border-gray-900 rounded-xl px-1.5 py-0.5">
+                            <button onclick="playCuteSound('click'); stepCalendarDay(-1)" class="p-1 hover:bg-white rounded-lg" title="Dia anterior">
+                                <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <span id="calendar-selected-label" class="text-xs font-bold text-gray-800 px-1.5">Dia 01</span>
+                            <button onclick="playCuteSound('click'); stepCalendarDay(1)" class="p-1 hover:bg-white rounded-lg" title="Próximo dia">
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mb-3">Navegue pelos dias para ver os gastos separados por data</p>
+
+                    <!-- Dias da Semana -->
+                    <div class="grid grid-cols-7 text-center text-[10px] font-bold uppercase text-gray-400 mb-1">
+                        <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+                    </div>
+
+                    <!-- Grade de Dias do Mês -->
+                    <div id="mini-calendar-grid" class="grid grid-cols-7 gap-1 mb-4">
+                        <!-- Dias gerados via JS -->
+                    </div>
+
+                    <!-- Detalhes do Dia Selecionado -->
+                    <div class="bg-amber-50/70 border-2 border-gray-900 rounded-2xl p-3">
+                        <div class="flex items-center justify-between border-b border-dashed border-gray-300 pb-2 mb-2">
+                            <span id="day-detail-title" class="text-xs font-bold text-gray-900">01/12/2026</span>
+                            <span id="day-detail-total" class="text-xs font-bold text-rose-600">Saídas: R$ 0,00</span>
+                        </div>
+                        <div id="day-transactions-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                            <!-- Lançamentos do dia via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal de Novo / Editar Lançamento -->
+    <div id="transaction-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white card-shadow rounded-3xl max-w-md w-full p-6 relative animate-fade-in">
+            <button onclick="playCuteSound('click'); closeModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 border border-gray-900 flex items-center justify-center">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <h3 id="modal-title" class="font-display text-2xl font-bold text-gray-900 mb-4">Novo Lançamento</h3>
+
+            <form id="transaction-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                <input type="hidden" id="entry-id">
+
+                <!-- Seletor de Tipo -->
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="type" value="expense" class="peer sr-only" checked onchange="playCuteSound('click')">
+                        <div class="text-center py-2.5 rounded-xl border-2 border-gray-900 font-bold text-xs peer-checked:bg-rose-400 peer-checked:text-gray-900 bg-gray-50 transition-all">
+                            Saída (-)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="type" value="income" class="peer sr-only" onchange="playCuteSound('click')">
+                        <div class="text-center py-2.5 rounded-xl border-2 border-gray-900 font-bold text-xs peer-checked:bg-emerald-400 peer-checked:text-gray-900 bg-gray-50 transition-all">
+                            Entrada (+)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="type" value="savings" class="peer sr-only" onchange="playCuteSound('click')">
+                        <div class="text-center py-2.5 rounded-xl border-2 border-gray-900 font-bold text-xs peer-checked:bg-purple-400 peer-checked:text-gray-900 bg-gray-50 transition-all">
+                            Guardar (★)
+                        </div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Descrição</label>
+                    <input type="text" id="entry-desc" required placeholder="Ex: Mercado, Salário, Conta de Luz..." class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-900 focus:outline-none focus:ring-2 focus:ring-[#FF3300] text-sm font-medium">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Valor (R$)</label>
+                        <input type="number" id="entry-amount" step="0.01" min="0.01" required placeholder="0,00" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-900 focus:outline-none focus:ring-2 focus:ring-[#FF3300] text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Data</label>
+                        <input type="date" id="entry-date" required class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-900 focus:outline-none focus:ring-2 focus:ring-[#FF3300] text-sm font-medium">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Categoria</label>
+                        <select id="entry-category" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-900 bg-white text-sm font-medium focus:outline-none">
+                            <option value="Alimentação">🍔 Alimentação</option>
+                            <option value="Cartão">💳 Cartão</option>
+                            <option value="Moradia">🏠 Moradia</option>
+                            <option value="Transporte">🚌 Transporte</option>
+                            <option value="Lazer">🎮 Lazer</option>
+                            <option value="Saúde">💊 Saúde</option>
+                            <option value="Assinaturas">📺 Assinaturas</option>
+                            <option value="Salário">💼 Salário</option>
+                            <option value="Extras">✨ Extras</option>
+                            <option value="Reserva">🐷 Reserva</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Status</label>
+                        <select id="entry-status" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-gray-900 bg-white text-sm font-medium focus:outline-none">
+                            <option value="paid">✅ Pago / Recebido</option>
+                            <option value="pending">⏳ Pendente</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="playCuteSound('click'); closeModal()" class="flex-1 py-2.5 rounded-xl border-2 border-gray-900 font-bold text-sm hover:bg-gray-100">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="flex-1 btn-brutal bg-[#FF3300] text-white py-2.5 rounded-xl font-bold text-sm">
+                        Salvar na Planilha
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Editar Limite de Gastos -->
+    <div id="budget-modal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white card-shadow rounded-3xl max-w-sm w-full p-6">
+            <h3 class="font-display text-xl font-bold text-gray-900 mb-2">Definir Teto de Gastos</h3>
+            <p class="text-xs text-gray-500 mb-4">O personagem muda a expressão quando você se aproxima ou ultrapassa esse valor mensal.</p>
+            <input type="number" id="new-budget-input" step="50" min="0" placeholder="0,00" class="w-full px-4 py-3 rounded-xl border-2 border-gray-900 text-lg font-bold mb-4">
+            <div class="flex gap-2">
+                <button onclick="playCuteSound('click'); document.getElementById('budget-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl border-2 border-gray-900 font-bold text-sm">Cancelar</button>
+                <button onclick="saveBudgetLimit()" class="flex-1 btn-brutal bg-emerald-400 text-gray-900 py-2.5 rounded-xl font-bold text-sm">Salvar Teto</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. EFEITOS SONOROS FOFINHOS (Tone.js)
+        // =========================================================================
+        let soundEnabled = true;
+        let synth = null;
+
+        async function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                await Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: {
+                        attack: 0.01,
+                        decay: 0.12,
+                        sustain: 0.05,
+                        release: 0.25
+                    },
+                    volume: -10
+                }).toDestination();
+            }
+        }
+
+        async function playCuteSound(type) {
+            if (!soundEnabled) return;
+            try {
+                await initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C6", "32n", now);
+                } else if (type === 'pop') {
+                    synth.triggerAttackRelease("E5", "32n", now);
+                    synth.triggerAttackRelease("A5", "32n", now + 0.06);
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.07);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.14);
+                    synth.triggerAttackRelease("C6", "8n", now + 0.21);
+                } else if (type === 'delete') {
+                    synth.triggerAttackRelease("G4", "32n", now);
+                    synth.triggerAttackRelease("D4", "16n", now + 0.07);
+                } else if (type === 'mascot') {
+                    synth.triggerAttackRelease("G5", "32n", now);
+                    synth.triggerAttackRelease("B5", "32n", now + 0.05);
+                    synth.triggerAttackRelease("D6", "16n", now + 0.10);
+                }
+            } catch (e) {
+                // Ignora bloqueios de autoplay antes da interação
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('sound-toggle-btn');
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                btn.classList.remove('bg-gray-200', 'text-gray-500');
+                btn.classList.add('bg-amber-100', 'text-gray-900');
+                playCuteSound('pop');
+                showToast('Sons fofos ativados!');
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                btn.classList.remove('bg-amber-100', 'text-gray-900');
+                btn.classList.add('bg-gray-200', 'text-gray-500');
+                showToast('Sons silenciados.');
+            }
+            saveData();
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 2. ILUSTRAÇÃO VETORIAL FIEL DO PERSONAGEM (BONECO01, BONECO02, BONECO03)
+        // =========================================================================
+        function getMascotSVG(mood) {
+            const baseHead = `
+                <!-- Orelha Esquerda -->
+                <path d="M52,135 C22,118 16,162 28,195 C38,220 55,222 65,208" fill="#FF2A00" stroke="#000000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Detalhes internos orelha esquerda -->
+                <path d="M48,150 C34,148 33,172 44,180 C50,184 44,196 42,202" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M47,192 C43,195 45,204 51,203 C54,202 52,190 47,192 Z" fill="#000000"/>
+                <!-- Piercings orelha esquerda -->
+                <path d="M35,127 C24,122 20,136 30,141" fill="#FF2A00" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="30" cy="151" r="4.5" fill="#FF2A00" stroke="#000000" stroke-width="3"/>
+
+                <!-- Orelha Direita -->
+                <path d="M248,135 C278,118 284,162 272,195 C262,220 245,222 235,208" fill="#FF2A00" stroke="#000000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- Detalhes internos orelha direita -->
+                <path d="M252,150 C266,148 267,172 256,180 C250,184 256,196 258,202" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M253,192 C257,195 255,204 249,203 C246,202 248,190 253,192 Z" fill="#000000"/>
+                <!-- Piercings orelha direita -->
+                <path d="M265,127 C276,122 280,136 270,141" fill="#FF2A00" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="270" cy="151" r="4.5" fill="#FF2A00" stroke="#000000" stroke-width="3"/>
+
+                <!-- Formato da Cabeça -->
+                <path d="M150,24 C95,24 55,75 55,148 C55,202 72,228 102,244 C122,255 135,272 150,272 C165,272 178,255 198,244 C228,228 245,202 245,148 C245,75 205,24 150,24 Z" fill="#FF2A00" stroke="#000000" stroke-width="4.5" stroke-linejoin="round"/>
+
+                <!-- Sobrancelhas (Manchas Ovais + Pontinhos) -->
+                <ellipse cx="112" cy="72" rx="14" ry="8" transform="rotate(18 112 72)" fill="#000000"/>
+                <circle cx="131" cy="83" r="5" fill="#000000"/>
+                <ellipse cx="188" cy="72" rx="14" ry="8" transform="rotate(-18 188 72)" fill="#000000"/>
+                <circle cx="169" cy="83" r="5" fill="#000000"/>
+
+                <!-- Narizinho -->
+                <path d="M131,158 C136,156 144,160 143,166 C142,169 136,166 135,161 Z" fill="#000000"/>
+                <path d="M169,158 C164,156 156,160 157,166 C158,169 164,166 165,161 Z" fill="#000000"/>
+            `;
+
+            const eyelashes = `
+                <!-- Cílios Superiores Esquerda -->
+                <path d="M68,118 C48,113 30,105 18,98 C34,113 50,122 65,126 Z" fill="#000000"/>
+                <path d="M77,104 C68,90 61,77 56,68 C67,80 76,92 84,100 Z" fill="#000000"/>
+                <path d="M94,95 C90,81 89,69 89,60 C94,71 98,83 102,94 Z" fill="#000000"/>
+                <!-- Cílios Inferiores Esquerda -->
+                <path d="M68,140 C60,145 55,152 55,158 C60,152 65,146 72,143 Z" fill="#000000"/>
+                <path d="M81,148 C75,155 72,163 73,169 C77,162 82,155 86,150 Z" fill="#000000"/>
+                <path d="M95,153 C92,161 91,168 94,173 C96,166 98,159 101,154 Z" fill="#000000"/>
+                <path d="M110,153 C111,160 113,166 117,170 C116,163 115,157 114,152 Z" fill="#000000"/>
+
+                <!-- Cílios Superiores Direita -->
+                <path d="M232,118 C252,113 270,105 282,98 C266,113 250,122 235,126 Z" fill="#000000"/>
+                <path d="M223,104 C232,90 239,77 244,68 C233,80 224,92 216,100 Z" fill="#000000"/>
+                <path d="M206,95 C210,81 211,69 211,60 C206,71 202,83 198,94 Z" fill="#000000"/>
+                <!-- Cílios Inferiores Direita -->
+                <path d="M232,140 C240,145 245,152 245,158 C240,152 235,146 228,143 Z" fill="#000000"/>
+                <path d="M219,148 C225,155 228,163 227,169 C223,162 218,155 214,150 Z" fill="#000000"/>
+                <path d="M205,153 C208,161 209,168 206,173 C204,166 202,159 199,154 Z" fill="#000000"/>
+                <path d="M190,153 C189,160 187,166 183,170 C184,163 185,157 186,152 Z" fill="#000000"/>
+            `;
+
+            if (mood === 'excited') {
+                // BONECO03: Pálpebra magenta, olhos com estrelas duplas e boca aberta surpresa
+                return `
+                <svg viewBox="0 0 300 290" class="w-full h-full drop-shadow-sm">
+                    ${baseHead}
+                    <!-- Pálpebras Magenta -->
+                    <path d="M64,122 C66,80 125,75 137,118 C122,95 82,95 64,122 Z" fill="#D80073" stroke="#000000" stroke-width="4"/>
+                    <path d="M236,122 C234,80 175,75 163,118 C178,95 218,95 236,122 Z" fill="#D80073" stroke="#000000" stroke-width="4"/>
+
+                    <!-- Globos Oculares Creme -->
+                    <ellipse cx="101" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <ellipse cx="199" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <!-- Cantinhos lacrimais internos -->
+                    <path d="M137,120 C143,124 143,133 136,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M163,120 C157,124 157,133 164,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+
+                    <!-- Pupilas Pretas -->
+                    <circle cx="101" cy="126" r="22" fill="#000000"/>
+                    <circle cx="199" cy="126" r="22" fill="#000000"/>
+
+                    <!-- Estrelas Principais e Secundárias -->
+                    <path d="M101,111 Q103,124 115,126 Q103,128 101,141 Q99,128 87,126 Q99,124 101,111 Z" fill="#FAF0D7"/>
+                    <path d="M113,112 Q114,116 118,117 Q114,118 113,122 Q112,118 108,117 Q112,116 113,112 Z" fill="#FAF0D7"/>
+
+                    <path d="M199,111 Q201,124 213,126 Q201,128 199,141 Q197,128 185,126 Q197,124 199,111 Z" fill="#FAF0D7"/>
+                    <path d="M187,112 Q188,116 192,117 Q188,118 187,122 Q186,118 182,117 Q186,116 187,112 Z" fill="#FAF0D7"/>
+
+                    ${eyelashes}
+
+                    <!-- Boca Aberta Surpresa -->
+                    <path d="M112,226 C122,192 178,192 188,226 C191,234 182,237 150,237 C118,237 109,234 112,226 Z" fill="#000000"/>
+                </svg>`;
+            } else if (mood === 'happy') {
+                // BONECO02: Pálpebra lilás, olhos estilo Pac-Man e sorrisão grande com presas
+                return `
+                <svg viewBox="0 0 300 290" class="w-full h-full drop-shadow-sm">
+                    ${baseHead}
+                    <!-- Pálpebras Lilás -->
+                    <path d="M64,122 C66,80 125,75 137,118 C122,95 82,95 64,122 Z" fill="#D557FF" stroke="#000000" stroke-width="4"/>
+                    <path d="M236,122 C234,80 175,75 163,118 C178,95 218,95 236,122 Z" fill="#D557FF" stroke="#000000" stroke-width="4"/>
+
+                    <!-- Globos Oculares Creme -->
+                    <ellipse cx="101" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <ellipse cx="199" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <path d="M137,120 C143,124 143,133 136,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M163,120 C157,124 157,133 164,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+
+                    <!-- Pupilas estilo Pac-Man -->
+                    <path d="M101,126 L121,117 A21,21 0 1,0 121,135 Z" fill="#000000"/>
+                    <path d="M199,126 L219,117 A21,21 0 1,0 219,135 Z" fill="#000000"/>
+
+                    ${eyelashes}
+
+                    <!-- Sorrisão com Presas (BONECO02) -->
+                    <g>
+                        <!-- Fundo da boca -->
+                        <path d="M84,186 C115,175 185,175 216,186 C225,218 202,258 150,258 C98,258 75,218 84,186 Z" fill="#000000" stroke="#000000" stroke-width="4.5" stroke-linejoin="round"/>
+                        
+                        <!-- Dentes Inferiores -->
+                        <path d="M95,218 Q103,212 110,218 L112,240 Q100,235 95,218 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+                        <path d="M110,224 Q120,218 130,224 L130,250 Q118,247 112,240 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+                        <path d="M130,226 Q140,220 150,226 L150,255 Q139,254 130,250 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+                        <path d="M150,226 Q160,220 170,226 L170,250 Q161,254 150,255 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+                        <path d="M170,224 Q180,218 190,224 L188,240 Q182,247 170,250 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+                        <path d="M190,218 Q197,212 205,218 Q200,235 188,240 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3"/>
+
+                        <!-- Dentes Superiores Centrais -->
+                        <path d="M128,181 L150,180 L150,215 Q139,218 128,211 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+                        <path d="M150,180 L172,181 L172,211 Q161,218 150,215 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+                        
+                        <!-- Presas Superiores -->
+                        <path d="M110,183 L128,181 L128,211 Q122,232 112,235 Q107,214 110,183 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+                        <path d="M172,181 L190,183 Q193,214 188,235 Q178,232 172,211 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+
+                        <!-- Dentes Laterais Superiores -->
+                        <path d="M94,186 L110,183 L109,211 Q98,214 91,206 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+                        <path d="M190,183 L206,186 L209,206 Q202,214 191,211 Z" fill="#FAF0D7" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+                    </g>
+                </svg>`;
+            } else {
+                // BONECO01: Pálpebra verde-limão, olhando desconfiado para a esquerda e boca ondulada
+                return `
+                <svg viewBox="0 0 300 290" class="w-full h-full drop-shadow-sm">
+                    ${baseHead}
+                    <!-- Pálpebras Verde-Limão -->
+                    <path d="M64,122 C66,80 125,75 137,118 C122,95 82,95 64,122 Z" fill="#8CD600" stroke="#000000" stroke-width="4"/>
+                    <path d="M236,122 C234,80 175,75 163,118 C178,95 218,95 236,122 Z" fill="#8CD600" stroke="#000000" stroke-width="4"/>
+
+                    <!-- Globos Oculares Creme -->
+                    <ellipse cx="101" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <ellipse cx="199" cy="126" rx="37" ry="32" fill="#FAF0D7" stroke="#000000" stroke-width="4"/>
+                    <path d="M137,120 C143,124 143,133 136,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M163,120 C157,124 157,133 164,136" fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round"/>
+
+                    <!-- Pupilas Deslocadas para a Esquerda -->
+                    <path d="M86,126 L105,118 A20,20 0 1,0 105,134 Z" fill="#000000"/>
+                    <path d="M184,126 L203,118 A20,20 0 1,0 203,134 Z" fill="#000000"/>
+
+                    ${eyelashes}
+
+                    <!-- Boca Ondulada Pensativa (BONECO01) -->
+                    <path d="M86,204 C108,220 132,196 150,196 C168,196 192,220 214,204" fill="none" stroke="#000000" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M81,203 C85,198 94,202 97,208 C92,213 83,210 81,203 Z" fill="#000000"/>
+                    <path d="M219,203 C215,198 206,202 203,208 C208,213 217,210 219,203 Z" fill="#000000"/>
+                </svg>`;
+            }
+        }
+
+        // =========================================================================
+        // 3. ESTADO E DADOS INICIAIS DA PLANILHA
+        // =========================================================================
+        const todayDate = new Date();
+        let currentDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+        let selectedCalendarDay = todayDate.getDate();
+        let monthlyBudgetLimit = 0;
+        let manualMoodOverride = null;
+        let expandedCategories = new Set();
+
+        let transactions = [];
+        let wishlistItems = [];
+        let installmentPlans = [];
+        let userNotes = "";
+
+        const categoryColors = {
+            'Alimentação': 'bg-amber-400',
+            'Cartão': 'bg-indigo-500',
+            'Moradia': 'bg-blue-400',
+            'Transporte': 'bg-cyan-400',
+            'Lazer': 'bg-pink-400',
+            'Saúde': 'bg-rose-400',
+            'Assinaturas': 'bg-purple-400',
+            'Salário': 'bg-emerald-400',
+            'Extras': 'bg-teal-400',
+            'Reserva': 'bg-violet-500'
+        };
+
+        // =========================================================================
+        // 4. UTILITÁRIOS E CONTROLE DO PERSONAGEM
+        // =========================================================================
+        function formatCurrency(val) {
+            return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatDateBR(isoDate) {
+            const [y, m, d] = isoDate.split('-');
+            return `${d}/${m}`;
+        }
+
+        function changeMonth(delta) {
+            currentDate.setMonth(currentDate.getMonth() + delta);
+            selectedCalendarDay = 1;
+            manualMoodOverride = null;
+            renderApp();
+        }
+
+        function cycleMoodPreview() {
+            const moods = ['excited', 'happy', 'worried'];
+            const current = manualMoodOverride || getCalculatedMood();
+            const nextIdx = (moods.indexOf(current) + 1) % moods.length;
+            manualMoodOverride = moods[nextIdx];
+            playCuteSound('mascot');
+            renderApp();
+        }
+
+        function getCalculatedMood(totalExpense = 0, totalIncome = 0) {
+            const budgetRatio = monthlyBudgetLimit > 0 ? totalExpense / monthlyBudgetLimit : 0;
+            if (budgetRatio > 0.85 || (totalIncome > 0 && totalExpense > totalIncome)) {
+                return 'worried';
+            } else if (budgetRatio <= 0.55 && totalIncome >= totalExpense) {
+                return 'excited';
+            } else {
+                return 'happy';
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDERIZAÇÃO PRINCIPAL DA PLANILHA
+        // =========================================================================
+        function renderApp() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+            // Atualiza texto do mês
+            const monthName = currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+            document.getElementById('current-month-display').textContent = monthName;
+
+            // Filtra transações do mês atual
+            const monthTransactions = transactions.filter(t => t.date.startsWith(monthPrefix));
+
+            // Calcula KPIs
+            const totalIncome = monthTransactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
+            const totalExpense = monthTransactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
+            const totalSavings = monthTransactions.filter(t => t.type === 'savings').reduce((acc, t) => acc + t.amount, 0);
+            const balance = totalIncome - totalExpense - totalSavings;
+
+            document.getElementById('kpi-balance').textContent = formatCurrency(balance);
+            document.getElementById('kpi-income').textContent = formatCurrency(totalIncome);
+            document.getElementById('kpi-expense').textContent = formatCurrency(totalExpense);
+            document.getElementById('kpi-savings').textContent = formatCurrency(totalSavings);
+
+            // Subtextos e barras de progresso
+            const balanceSub = document.getElementById('kpi-balance-sub');
+            if (balance < 0) {
+                balanceSub.textContent = 'Atenção: saldo negativo!';
+                balanceSub.className = 'text-xs font-bold text-rose-600 mt-1';
+            } else {
+                balanceSub.textContent = 'Saldo livre disponível';
+                balanceSub.className = 'text-xs font-medium text-emerald-600 mt-1';
+            }
+
+            const expenseRatio = totalIncome > 0 ? Math.round((totalExpense / totalIncome) * 100) : 0;
+            document.getElementById('kpi-expense-percent').textContent = `${expenseRatio}% das entradas comprometidas`;
+
+            const savingsGoal = totalIncome > 0 ? Math.min(100, Math.round((totalSavings / (totalIncome * 0.2)) * 100)) : 0;
+            document.getElementById('savings-bar').style.width = `${savingsGoal}%`;
+
+            // Termômetro de Gastos (Orçamento)
+            document.getElementById('budget-limit-text').textContent = formatCurrency(monthlyBudgetLimit);
+            const rawBudgetPercent = monthlyBudgetLimit > 0 ? Math.round((totalExpense / monthlyBudgetLimit) * 100) : 0;
+            const budgetPercent = Math.min(100, rawBudgetPercent);
+            const progressEl = document.getElementById('budget-progress');
+            progressEl.style.width = `${budgetPercent}%`;
+
+            if (budgetPercent > 85) {
+                progressEl.className = 'h-full rounded-full bg-rose-500 transition-all duration-500';
+            } else if (budgetPercent > 55) {
+                progressEl.className = 'h-full rounded-full bg-amber-400 transition-all duration-500';
+            } else {
+                progressEl.className = 'h-full rounded-full bg-emerald-400 transition-all duration-500';
+            }
+
+            document.getElementById('budget-used-label').textContent = `${rawBudgetPercent}% do teto usado`;
+            const remaining = monthlyBudgetLimit - totalExpense;
+            const remLabel = document.getElementById('budget-remaining-label');
+            remLabel.textContent = remaining >= 0 ? `Restam ${formatCurrency(remaining)}` : `Passou ${formatCurrency(Math.abs(remaining))}!`;
+            remLabel.className = remaining >= 0 ? 'text-emerald-600' : 'text-rose-600';
+
+            // Atualiza Humor do Personagem e Fala
+            const mood = manualMoodOverride || getCalculatedMood(totalExpense, totalIncome);
+            document.getElementById('mascot-container').innerHTML = getMascotSVG(mood);
+
+            const speechEl = document.getElementById('mascot-speech');
+            if (mood === 'excited') {
+                speechEl.textContent = '"Uau!! Seus gastos estão super controlados, continue assim!"';
+                speechEl.className = 'text-sm sm:text-base text-pink-900 mt-1 font-medium bg-pink-50 border border-pink-300 rounded-xl px-3 py-1.5 inline-block';
+            } else if (mood === 'happy') {
+                speechEl.textContent = '"Tudo nos conformes! Mantenha o olho nas metas do mês."';
+                speechEl.className = 'text-sm sm:text-base text-purple-900 mt-1 font-medium bg-purple-50 border border-purple-300 rounded-xl px-3 py-1.5 inline-block';
+            } else {
+                speechEl.textContent = '"Eita... tô de olho nessas saídas! Hora de segurar a mão."';
+                speechEl.className = 'text-sm sm:text-base text-lime-950 mt-1 font-medium bg-lime-100 border border-lime-400 rounded-xl px-3 py-1.5 inline-block';
+            }
+
+            // Atualiza opções de filtro de categoria
+            updateCategoryFilterOptions(monthTransactions);
+
+            // Renderiza a Tabela, Categorias, Calendário Diário, Wishlist e Parcelamentos
+            renderTable(monthTransactions);
+            renderCategoryBreakdown(monthTransactions, totalExpense);
+            renderDailyCalendar();
+            renderWishlist();
+            renderInstallments();
+            saveData();
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 6. TABELA DE LANÇAMENTOS & CATEGORIAS EXPANSÍVEIS
+        // =========================================================================
+        function updateCategoryFilterOptions(monthTransactions) {
+            const select = document.getElementById('filter-category');
+            const currentVal = select.value;
+            const categories = [...new Set(monthTransactions.map(t => t.category))];
+
+            select.innerHTML = '<option value="all">Todas Categorias</option>';
+            categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                select.appendChild(opt);
+            });
+
+            if (categories.includes(currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function renderTable(monthTransactions) {
+            const typeFilter = document.getElementById('filter-type').value;
+            const catFilter = document.getElementById('filter-category').value;
+
+            const filtered = monthTransactions
+                .filter(t => typeFilter === 'all' || t.type === typeFilter)
+                .filter(t => catFilter === 'all' || t.category === catFilter)
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            const tbody = document.getElementById('transactions-tbody');
+            const emptyState = document.getElementById('empty-state');
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-amber-50/50 transition-colors group';
+
+                const isIncome = item.type === 'income';
+                const isSavings = item.type === 'savings';
+                const amountClass = isIncome ? 'text-emerald-600' : (isSavings ? 'text-purple-600' : 'text-rose-600');
+                const sign = isIncome ? '+' : (isSavings ? '★ ' : '-');
+                const badgeColor = categoryColors[item.category] || 'bg-gray-300';
+
+                const statusBtn = item.status === 'paid'
+                    ? `<button onclick="toggleStatus(${item.id})" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-400 hover:bg-emerald-200 transition-colors">Pago</button>`
+                    : `<button onclick="toggleStatus(${item.id})" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-400 hover:bg-amber-200 transition-colors">Pendente</button>`;
+
+                tr.innerHTML = `
+                    <td class="py-3 px-2 font-medium text-gray-500 whitespace-nowrap">${formatDateBR(item.date)}</td>
+                    <td class="py-3 px-2 font-semibold text-gray-900">${item.desc}</td>
+                    <td class="py-3 px-2 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-gray-100 border border-gray-300 text-gray-800">
+                            <span class="w-2 h-2 rounded-full ${badgeColor}"></span>
+                            ${item.category}
+                        </span>
+                    </td>
+                    <td class="py-3 px-2 text-center whitespace-nowrap">${statusBtn}</td>
+                    <td class="py-3 px-2 text-right font-display font-bold whitespace-nowrap ${amountClass}">
+                        ${sign}${formatCurrency(item.amount)}
+                    </td>
+                    <td class="py-3 px-2 text-center whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1">
+                            <button onclick="playCuteSound('click'); editTransaction(${item.id})" class="p-1.5 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg" title="Editar">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteTransaction(${item.id})" class="p-1.5 text-gray-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Excluir">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function toggleCategoryExpand(category) {
+            playCuteSound('click');
+            if (expandedCategories.has(category)) {
+                expandedCategories.delete(category);
+            } else {
+                expandedCategories.add(category);
+            }
+            renderApp();
+        }
+
+        function toggleExpandAllCategories() {
+            playCuteSound('pop');
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+            const expenses = transactions.filter(t => t.date.startsWith(monthPrefix) && t.type === 'expense');
+            const allCats = [...new Set(expenses.map(e => e.category))];
+
+            const btn = document.getElementById('expand-all-btn');
+            if (expandedCategories.size >= allCats.length && allCats.length > 0) {
+                expandedCategories.clear();
+                btn.textContent = 'Expandir tudo';
+            } else {
+                allCats.forEach(c => expandedCategories.add(c));
+                btn.textContent = 'Recolher tudo';
+            }
+            renderApp();
+        }
+
+        function renderCategoryBreakdown(monthTransactions, totalExpense) {
+            const container = document.getElementById('category-breakdown');
+            container.innerHTML = '';
+
+            const expenses = monthTransactions.filter(t => t.type === 'expense');
+            if (expenses.length === 0) {
+                container.innerHTML = '<p class="text-xs text-gray-500 text-center py-4">Nenhuma saída registrada neste mês.</p>';
+                return;
+            }
+
+            const grouped = {};
+            const itemsByCat = {};
+            expenses.forEach(e => {
+                grouped[e.category] = (grouped[e.category] || 0) + e.amount;
+                if (!itemsByCat[e.category]) itemsByCat[e.category] = [];
+                itemsByCat[e.category].push(e);
+            });
+
+            const sortedCats = Object.entries(grouped).sort((a, b) => b[1] - a[1]);
+
+            sortedCats.forEach(([cat, val]) => {
+                const pct = totalExpense > 0 ? Math.round((val / totalExpense) * 100) : 0;
+                const barColor = categoryColors[cat] || 'bg-gray-400';
+                const isExpanded = expandedCategories.has(cat);
+
+                const wrapper = document.createElement('div');
+                wrapper.className = `rounded-2xl border-2 transition-all cursor-pointer ${
+                    isExpanded ? 'border-gray-900 bg-purple-50/40 p-3 shadow-xs' : 'border-transparent hover:border-gray-300 p-1.5'
+                }`;
+                wrapper.onclick = () => toggleCategoryExpand(cat);
+
+                let detailsHTML = '';
+                if (isExpanded) {
+                    const subItems = itemsByCat[cat].map(item => `
+                        <div class="flex items-center justify-between text-xs py-1.5 px-2 bg-white rounded-xl border border-gray-200">
+                            <span class="truncate font-medium text-gray-700 pr-2">${formatDateBR(item.date)} • ${item.desc}</span>
+                            <span class="font-bold text-rose-600 shrink-0">${formatCurrency(item.amount)}</span>
+                        </div>
+                    `).join('');
+                    detailsHTML = `<div class="mt-2.5 pt-2 border-t border-dashed border-gray-300 space-y-1.5">${subItems}</div>`;
+                }
+
+                wrapper.innerHTML = `
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="text-gray-800 flex items-center gap-1.5">
+                            <i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-purple-600"></i>
+                            ${cat}
+                        </span>
+                        <span class="text-gray-600">${formatCurrency(val)} (${pct}%)</span>
+                    </div>
+                    <div class="w-full ${isExpanded ? 'h-4' : 'h-2.5'} bg-gray-100 rounded-full border border-gray-900 overflow-hidden transition-all">
+                        <div class="${barColor} h-full" style="width: ${pct}%"></div>
+                    </div>
+                    ${detailsHTML}
+                `;
+                container.appendChild(wrapper);
+            });
+        }
+
+        // =========================================================================
+        // 7. CALENDÁRIO DIÁRIO (NAVEGAÇÃO POR DATA)
+        // =========================================================================
+        function selectCalendarDay(day) {
+            playCuteSound('click');
+            selectedCalendarDay = day;
+            renderDailyCalendar();
+        }
+
+        function stepCalendarDay(delta) {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            let nextDay = selectedCalendarDay + delta;
+            if (nextDay < 1) nextDay = daysInMonth;
+            if (nextDay > daysInMonth) nextDay = 1;
+            selectedCalendarDay = nextDay;
+            renderDailyCalendar();
+        }
+
+        function renderDailyCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstWeekday = new Date(year, month, 1).getDay();
+
+            if (selectedCalendarDay > daysInMonth) selectedCalendarDay = daysInMonth;
+
+            const grid = document.getElementById('mini-calendar-grid');
+            grid.innerHTML = '';
+
+            // Espaços vazios antes do dia 1
+            for (let i = 0; i < firstWeekday; i++) {
+                const emptyCell = document.createElement('div');
+                grid.appendChild(emptyCell);
+            }
+
+            // Dias do mês
+            for (let d = 1; d <= daysInMonth; d++) {
+                const isoDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayEntries = transactions.filter(t => t.date === isoDate);
+                const hasExpense = dayEntries.some(t => t.type === 'expense');
+                const hasIncome = dayEntries.some(t => t.type === 'income' || t.type === 'savings');
+                const isSelected = d === selectedCalendarDay;
+
+                const btn = document.createElement('button');
+                btn.onclick = () => selectCalendarDay(d);
+                btn.className = `relative h-8 rounded-xl text-xs font-bold flex flex-col items-center justify-center transition-all border ${
+                    isSelected
+                        ? 'bg-[#FF3300] text-white border-gray-900 shadow-xs scale-105'
+                        : 'bg-gray-50 hover:bg-amber-100 text-gray-800 border-transparent'
+                }`;
+
+                let dotsHTML = '';
+                if (hasExpense || hasIncome) {
+                    dotsHTML = `<div class="flex gap-0.5 mt-0.5">
+                        ${hasExpense ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-white' : 'bg-rose-500'}"></span>` : ''}
+                        ${hasIncome ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-200' : 'bg-emerald-500'}"></span>` : ''}
+                    </div>`;
+                }
+
+                btn.innerHTML = `<span>${d}</span>${dotsHTML}`;
+                grid.appendChild(btn);
+            }
+
+            // Atualiza detalhes do dia selecionado
+            const selectedIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(selectedCalendarDay).padStart(2, '0')}`;
+            const dayTransactions = transactions.filter(t => t.date === selectedIso);
+            const dayExpenseSum = dayTransactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+            document.getElementById('calendar-selected-label').textContent = `Dia ${String(selectedCalendarDay).padStart(2, '0')}`;
+            document.getElementById('day-detail-title').textContent = `${String(selectedCalendarDay).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/${year}`;
+            document.getElementById('day-detail-total').textContent = `Saídas: ${formatCurrency(dayExpenseSum)}`;
+
+            const listEl = document.getElementById('day-transactions-list');
+            listEl.innerHTML = '';
+
+            if (dayTransactions.length === 0) {
+                listEl.innerHTML = '<p class="text-[11px] text-gray-500 text-center py-2">Nenhum gasto ou entrada nesta data.</p>';
+            } else {
+                dayTransactions.forEach(t => {
+                    const isInc = t.type === 'income';
+                    const isSav = t.type === 'savings';
+                    const color = isInc ? 'text-emerald-600' : (isSav ? 'text-purple-600' : 'text-rose-600');
+                    const prefix = isInc ? '+' : (isSav ? '★ ' : '-');
+
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs';
+                    row.innerHTML = `
+                        <div class="truncate pr-2">
+                            <span class="font-semibold text-gray-800">${t.desc}</span>
+                            <span class="text-[10px] text-gray-400 block">${t.category}</span>
+                        </div>
+                        <span class="font-bold ${color} shrink-0">${prefix}${formatCurrency(t.amount)}</span>
+                    `;
+                    listEl.appendChild(row);
+                });
+            }
+        }
+
+        // =========================================================================
+        // 8. WISHLIST / CHECKLIST DO PRÓXIMO MÊS & ANOTAÇÕES
+        // =========================================================================
+        function addWishlistItem(e) {
+            e.preventDefault();
+            const textInput = document.getElementById('wish-text');
+            const priceInput = document.getElementById('wish-price');
+            const text = textInput.value.trim();
+            const price = parseFloat(priceInput.value) || 0;
+
+            if (!text) return;
+
+            wishlistItems.push({
+                id: Date.now(),
+                text,
+                price,
+                checked: false
+            });
+
+            textInput.value = '';
+            priceInput.value = '';
+            playCuteSound('pop');
+            renderWishlist();
+        }
+
+        function toggleWishlistItem(id) {
+            const item = wishlistItems.find(w => w.id === id);
+            if (item) {
+                item.checked = !item.checked;
+                playCuteSound(item.checked ? 'success' : 'click');
+                renderWishlist();
+            }
+        }
+
+        function deleteWishlistItem(id) {
+            wishlistItems = wishlistItems.filter(w => w.id !== id);
+            playCuteSound('delete');
+            renderWishlist();
+        }
+
+        function renderWishlist() {
+            const container = document.getElementById('wishlist-container');
+            const totalBadge = document.getElementById('wishlist-total');
+            container.innerHTML = '';
+
+            const pendingSum = wishlistItems.filter(w => !w.checked).reduce((acc, w) => acc + w.price, 0);
+            totalBadge.textContent = `Est: ${formatCurrency(pendingSum)}`;
+
+            if (wishlistItems.length === 0) {
+                container.innerHTML = '<li class="text-xs text-gray-400 text-center py-4">Nenhum item planejado ainda.</li>';
+                return;
+            }
+
+            wishlistItems.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gray-300 text-xs';
+                li.innerHTML = `
+                    <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleWishlistItem(${item.id})" class="w-4 h-4 rounded accent-[#FF3300] cursor-pointer">
+                        <span class="truncate font-medium ${item.checked ? 'line-through text-gray-400' : 'text-gray-800'}">${item.text}</span>
+                    </label>
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${item.price > 0 ? `<span class="font-bold text-gray-600">${formatCurrency(item.price)}</span>` : ''}
+                        <button onclick="deleteWishlistItem(${item.id})" class="text-gray-400 hover:text-rose-500" title="Remover">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(li);
+            });
+            saveData();
+            lucide.createIcons();
+        }
+
+        let notesTimeout = null;
+        function handleNotesInput() {
+            userNotes = document.getElementById('finance-notes').value;
+            saveData();
+            const badge = document.getElementById('notes-saved-badge');
+            badge.classList.remove('opacity-0');
+            clearTimeout(notesTimeout);
+            notesTimeout = setTimeout(() => {
+                badge.classList.add('opacity-0');
+            }, 1500);
+        }
+
+        // =========================================================================
+        // 8.5. CONTROLE DE PARCELAMENTOS NOS MESES SEGUINTES
+        // =========================================================================
+        function seedInitialInstallments() {
+            installmentPlans.forEach(plan => {
+                for (let i = 0; i < plan.totalInstallments; i++) {
+                    const d = new Date(plan.startYear, plan.startMonth + i, 10);
+                    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-10`;
+                    const exists = transactions.some(t => t.planId === plan.id && t.installmentIndex === i + 1);
+                    if (!exists) {
+                        transactions.push({
+                            id: plan.id * 100 + i + 1,
+                            planId: plan.id,
+                            installmentIndex: i + 1,
+                            date: dateStr,
+                            desc: `${plan.desc} (${i + 1}/${plan.totalInstallments})`,
+                            category: 'Cartão',
+                            type: 'expense',
+                            amount: plan.amount,
+                            status: i === 0 ? 'paid' : 'pending'
+                        });
+                    }
+                }
+            });
+        }
+
+        function addInstallmentPlan(e) {
+            e.preventDefault();
+            const desc = document.getElementById('inst-desc').value.trim();
+            const amount = parseFloat(document.getElementById('inst-amount').value);
+            const total = parseInt(document.getElementById('inst-total').value, 10);
+            const startMonthVal = document.getElementById('inst-start-month').value;
+
+            if (!desc || !amount || !total || !startMonthVal) return;
+
+            const [sYear, sMonth] = startMonthVal.split('-').map(Number);
+            const planId = Date.now();
+
+            const newPlan = {
+                id: planId,
+                desc,
+                amount,
+                totalInstallments: total,
+                startYear: sYear,
+                startMonth: sMonth - 1
+            };
+
+            installmentPlans.push(newPlan);
+
+            // Gera automaticamente as parcelas na planilha para cada mês seguinte
+            for (let i = 0; i < total; i++) {
+                const targetDate = new Date(sYear, (sMonth - 1) + i, 10);
+                const isoDate = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-10`;
+
+                transactions.push({
+                    id: planId + i + 1,
+                    planId: planId,
+                    installmentIndex: i + 1,
+                    date: isoDate,
+                    desc: `${desc} (${i + 1}/${total})`,
+                    category: 'Cartão',
+                    type: 'expense',
+                    amount: amount,
+                    status: 'pending'
+                });
+            }
+
+            document.getElementById('inst-desc').value = '';
+            document.getElementById('inst-amount').value = '';
+            document.getElementById('inst-total').value = '';
+
+            playCuteSound('success');
+            showToast(`Parcelamento criado em ${total} meses!`);
+            renderApp();
+        }
+
+        function deleteInstallmentPlan(planId) {
+            installmentPlans = installmentPlans.filter(p => p.id !== planId);
+            transactions = transactions.filter(t => t.planId !== planId);
+            playCuteSound('delete');
+            showToast('Parcelamento e parcelas futuras removidos.');
+            renderApp();
+        }
+
+        function renderInstallments() {
+            const container = document.getElementById('installments-container');
+            const totalBadge = document.getElementById('installments-monthly-total');
+            const startInput = document.getElementById('inst-start-month');
+
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+
+            if (!startInput.value) {
+                startInput.value = `${year}-${String(month + 1).padStart(2, '0')}`;
+            }
+
+            container.innerHTML = '';
+            let currentMonthSum = 0;
+
+            if (installmentPlans.length === 0) {
+                totalBadge.textContent = `Parcelas este mês: R$ 0,00`;
+                container.innerHTML = '<p class="col-span-full text-xs text-gray-500 text-center py-3">Nenhum parcelamento ativo cadastrado.</p>';
+                return;
+            }
+
+            installmentPlans.forEach(plan => {
+                // Calcula qual parcela cai no mês atualmente selecionado no topo
+                const monthsDiff = (year - plan.startYear) * 12 + (month - plan.startMonth);
+                const currentParcelNum = monthsDiff + 1;
+                const isActiveThisMonth = currentParcelNum >= 1 && currentParcelNum <= plan.totalInstallments;
+
+                if (isActiveThisMonth) {
+                    currentMonthSum += plan.amount;
+                }
+
+                // Conta quantas parcelas já foram marcadas como pagas
+                const relatedTransactions = transactions.filter(t => t.planId === plan.id);
+                const paidCount = relatedTransactions.filter(t => t.status === 'paid').length;
+                const progressPct = Math.round((paidCount / plan.totalInstallments) * 100);
+
+                // Calcula mês de término
+                const endDate = new Date(plan.startYear, plan.startMonth + plan.totalInstallments - 1, 1);
+                const endLabel = endDate.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-xl border-2 p-3 flex flex-col justify-between transition-all ${
+                    isActiveThisMonth ? 'border-gray-900 shadow-xs' : 'border-gray-300 opacity-75'
+                }`;
+
+                let statusPill = '';
+                if (isActiveThisMonth) {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-400">Parcela ${currentParcelNum}/${plan.totalInstallments} neste mês</span>`;
+                } else if (currentParcelNum < 1) {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Começa em breve</span>`;
+                } else {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Finalizado!</span>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-1.5">
+                            <p class="font-bold text-xs text-gray-900 truncate">${plan.desc}</p>
+                            <button onclick="deleteInstallmentPlan(${plan.id})" class="text-gray-400 hover:text-rose-600 shrink-0" title="Excluir parcelamento de todos os meses">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between text-xs mb-2">
+                            <span class="font-display font-bold text-indigo-700">${plan.totalInstallments}x de ${formatCurrency(plan.amount)}</span>
+                            <span class="text-[10px] text-gray-500">Até ${endLabel}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            ${statusPill}
+                            <span class="text-[10px] font-bold text-gray-500">${paidCount}/${plan.totalInstallments} pagas</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-100 rounded-full border border-gray-900 overflow-hidden">
+                            <div class="bg-indigo-500 h-full transition-all duration-300" style="width: ${progressPct}%"></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            totalBadge.textContent = `Parcelas este mês: ${formatCurrency(currentMonthSum)}`;
+        }
+
+        // =========================================================================
+        // 9. AÇÕES CRUD DA PLANILHA & MODAIS
+        // =========================================================================
+        function toggleStatus(id) {
+            const item = transactions.find(t => t.id === id);
+            if (item) {
+                item.status = item.status === 'paid' ? 'pending' : 'paid';
+                manualMoodOverride = null;
+                playCuteSound(item.status === 'paid' ? 'success' : 'click');
+                renderApp();
+                showToast(`Status alterado para ${item.status === 'paid' ? 'Pago' : 'Pendente'}!`);
+            }
+        }
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            manualMoodOverride = null;
+            playCuteSound('delete');
+            renderApp();
+            showToast('Lançamento removido da planilha.');
+        }
+
+        function openModal(editItem = null) {
+            const modal = document.getElementById('transaction-modal');
+            const form = document.getElementById('transaction-form');
+            form.reset();
+
+            if (editItem) {
+                document.getElementById('modal-title').textContent = 'Editar Lançamento';
+                document.getElementById('entry-id').value = editItem.id;
+                document.querySelector(`input[name="type"][value="${editItem.type}"]`).checked = true;
+                document.getElementById('entry-desc').value = editItem.desc;
+                document.getElementById('entry-amount').value = editItem.amount;
+                document.getElementById('entry-date').value = editItem.date;
+                document.getElementById('entry-category').value = editItem.category;
+                document.getElementById('entry-status').value = editItem.status;
+            } else {
+                document.getElementById('modal-title').textContent = 'Novo Lançamento';
+                document.getElementById('entry-id').value = '';
+                const year = currentDate.getFullYear();
+                const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+                const day = String(selectedCalendarDay).padStart(2, '0');
+                document.getElementById('entry-date').value = `${year}-${month}-${day}`;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('transaction-modal').classList.add('hidden');
+        }
+
+        function editTransaction(id) {
+            const item = transactions.find(t => t.id === id);
+            if (item) openModal(item);
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const idVal = document.getElementById('entry-id').value;
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const desc = document.getElementById('entry-desc').value.trim();
+            const amount = parseFloat(document.getElementById('entry-amount').value);
+            const date = document.getElementById('entry-date').value;
+            const category = document.getElementById('entry-category').value;
+            const status = document.getElementById('entry-status').value;
+
+            if (idVal) {
+                const idx = transactions.findIndex(t => t.id === Number(idVal));
+                if (idx !== -1) {
+                    transactions[idx] = { id: Number(idVal), date, desc, category, type, amount, status };
+                    playCuteSound('success');
+                    showToast('Lançamento atualizado!');
+                }
+            } else {
+                transactions.push({
+                    id: Date.now(),
+                    date,
+                    desc,
+                    category,
+                    type,
+                    amount,
+                    status
+                });
+                playCuteSound('success');
+                showToast('Adicionado na planilha!');
+            }
+
+            manualMoodOverride = null;
+            closeModal();
+            renderApp();
+        }
+
+        function editBudgetLimit() {
+            document.getElementById('new-budget-input').value = monthlyBudgetLimit;
+            document.getElementById('budget-modal').classList.remove('hidden');
+        }
+
+        function saveBudgetLimit() {
+            const val = parseFloat(document.getElementById('new-budget-input').value);
+            if (!isNaN(val) && val >= 0) {
+                monthlyBudgetLimit = val;
+                manualMoodOverride = null;
+                document.getElementById('budget-modal').classList.add('hidden');
+                playCuteSound('success');
+                renderApp();
+                showToast('Teto de gastos atualizado!');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-x-full', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+            }, 3000);
+        }
+
+        // =========================================================================
+        // 10. PERSISTÊNCIA LOCAL (localStorage) E BACKUP (.JSON)
+        // =========================================================================
+        const STORAGE_KEY = 'minhas_financas_dados_v2';
+
+        function saveData() {
+            try {
+                const data = {
+                    monthlyBudgetLimit,
+                    transactions,
+                    wishlistItems,
+                    installmentPlans,
+                    userNotes,
+                    soundEnabled
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {
+                console.error('Erro ao salvar dados no localStorage:', e);
+            }
+        }
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    if (typeof data.monthlyBudgetLimit === 'number') monthlyBudgetLimit = data.monthlyBudgetLimit;
+                    if (Array.isArray(data.transactions)) transactions = data.transactions;
+                    if (Array.isArray(data.wishlistItems)) wishlistItems = data.wishlistItems;
+                    if (Array.isArray(data.installmentPlans)) installmentPlans = data.installmentPlans;
+                    if (typeof data.userNotes === 'string') userNotes = data.userNotes;
+                    if (typeof data.soundEnabled === 'boolean') soundEnabled = data.soundEnabled;
+                    return true;
+                }
+            } catch (e) {
+                console.error('Erro ao carregar dados do localStorage:', e);
+            }
+            return false;
+        }
+
+        function syncSoundButtonUI() {
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('sound-toggle-btn');
+            if (!icon || !btn) return;
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                btn.classList.remove('bg-gray-200', 'text-gray-500');
+                btn.classList.add('bg-amber-100', 'text-gray-900');
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                btn.classList.remove('bg-amber-100', 'text-gray-900');
+                btn.classList.add('bg-gray-200', 'text-gray-500');
+            }
+        }
+
+        function exportBackup() {
+            playCuteSound('pop');
+            const data = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                monthlyBudgetLimit,
+                transactions,
+                wishlistItems,
+                installmentPlans,
+                userNotes
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `minhas-financas-backup-${today}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup exportado com sucesso!');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data.transactions)) {
+                        throw new Error('Formato de arquivo inválido.');
+                    }
+                    monthlyBudgetLimit = typeof data.monthlyBudgetLimit === 'number' ? data.monthlyBudgetLimit : 0;
+                    transactions = data.transactions;
+                    wishlistItems = Array.isArray(data.wishlistItems) ? data.wishlistItems : [];
+                    installmentPlans = Array.isArray(data.installmentPlans) ? data.installmentPlans : [];
+                    userNotes = typeof data.userNotes === 'string' ? data.userNotes : '';
+
+                    document.getElementById('finance-notes').value = userNotes;
+                    saveData();
+                    renderApp();
+                    playCuteSound('success');
+                    showToast('Backup importado e restaurado!');
+                } catch (err) {
+                    playCuteSound('delete');
+                    showToast('Erro: selecione um arquivo .json válido.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Inicialização
+        window.onload = () => {
+            const hasSavedData = loadData();
+            if (!hasSavedData) {
+                seedInitialInstallments();
+                saveData();
+            }
+            document.getElementById('finance-notes').value = userNotes;
+            syncSoundButtonUI();
+            renderApp();
+        };
+    </script>
+</body>
+</html>
